@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeu Intelligence Émotionnelle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<script>
+
+const FIREBASE = {
+  apiKey: "AIzaSyBGit7krkAoK7A2jQxEeTtG-IxDO6IbyyQ",
+  authDomain: "intelligence-emotionnelle-quiz.firebaseapp.com",
+  databaseURL: "https://intelligence-emotionnelle-quiz-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "intelligence-emotionnelle-quiz",
+  storageBucket: "intelligence-emotionnelle-quiz.firebasestorage.app",
+  messagingSenderId: "951520433928",
+  appId: "1:951520433928:web:d5cb95225f4c6a890c7ebd"
+
+};
+</script>
+<style>
+:root{color-scheme:dark;--bg:#1c1640;--band:#140f30;--panel:#2a2259;--line:#3d3478;--ink:#fff6e9;--soft:#c9c1ee;--joie:#ffd23f;--ok:#5fd38d;--ko:#ff5a4e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,"Trebuchet MS",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--line);background:var(--panel);border-radius:14px;padding:10px 16px;min-height:44px;font-weight:800}
+button:hover{border-color:var(--soft)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--joie);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.primary{background:var(--joie);border-color:var(--joie);color:#1c1640}
+h1,.disp{font-family:"Baloo 2","Trebuchet MS",sans-serif}
+[hidden]{display:none!important}
+.meta{color:var(--soft);font-weight:700}
+.empty{color:var(--soft);text-align:center;max-width:36em;margin:auto;font-size:20px;font-weight:700}
+.banner{background:var(--joie);color:#1c1640;padding:8px 16px;font-weight:800;text-align:center}
+.banner.err{background:var(--ko);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="banner" class="banner" hidden></div>
+
+<!-- ======================= ÉCRAN ANIMATEUR ======================= -->
+<style>
+#host{flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.top{background:var(--band);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(2vw,16px)}
+.brand{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:20px;color:var(--joie);margin-right:auto}
+.room{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:20px;background:var(--ink);color:var(--bg);border-radius:12px;padding:2px 12px;white-space:nowrap}
+.people{font-weight:800;white-space:nowrap}
+.dots{display:flex;flex-wrap:wrap;gap:5px}
+.dots button{min-width:38px;min-height:38px;padding:2px 8px;border-radius:999px;font-size:15px}
+.dots button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools button{padding:6px 12px;font-size:15px}
+#tplay{font-variant-numeric:tabular-nums;min-width:96px;white-space:nowrap}
+#tplay.end{background:var(--ko);border-color:var(--ko);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.4}}
+.stage{overflow:auto;padding:clamp(14px,2.2vw,32px) max(3vw,16px);display:flex;flex-direction:column;gap:14px}
+.qhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--soft);font-weight:800}
+.chip{border-radius:999px;padding:3px 14px;font-size:15px;color:#1c1640;background:var(--joie)}
+.chip.closed{background:var(--ko);color:#fff}
+.stage h1{margin:0;font-size:clamp(28px,3.5vw,50px);line-height:1.08;text-wrap:balance;font-weight:800}
+.play{flex:1 0 auto;display:flex;flex-direction:column;gap:16px;min-height:280px}
+.ans{background:var(--ink);color:#1c1640;border-radius:20px;padding:18px 24px;font-size:clamp(18px,1.6vw,24px);line-height:1.45;font-weight:700}
+.ans b{font-family:"Baloo 2",sans-serif;font-size:1.1em;display:block;color:#5b3fd1}
+.bot{background:var(--band);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px max(2vw,16px)}
+.bot .mid{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+<div id="host" hidden>
+<header class="top">
+  <div class="brand">Intelligence émotionnelle</div>
+  <button class="room" id="roomchip" title="Afficher le QR code">Salle ----</button>
+  <span class="people" id="people">0 connecté</span>
+  <nav class="dots" id="dots" aria-label="Questions"></nav>
+  <div class="tools">
+    <button id="tplay">▶ 1:00</button><button id="tdur">60 s</button><button id="treset" aria-label="Remettre le minuteur à zéro">↺</button>
+    <button id="fs">Plein écran</button><button id="newgame">Nouvelle partie</button>
+  </div>
+</header>
+<main class="stage" id="stage">
+  <div class="qhead"><span id="qnum"></span><span class="chip" id="qtype"></span><span class="chip" id="qopen"></span><span id="qcount"></span></div>
+  <h1 id="qtext"></h1>
+  <section class="play" id="play"></section>
+  <aside class="ans" id="ans" hidden></aside>
+</main>
+<footer class="bot">
+  <button id="prev">← Précédent</button>
+  <div class="mid">
+    <button id="toggle">Fermer les votes</button>
+    <button id="reveal" class="primary">Révéler la réponse</button>
+    <button id="reset">Effacer les réponses</button>
+  </div>
+  <button id="next">Suivant →</button>
+</footer>
+</div>
+
+<style>
+.intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(16px,3vw,40px);align-items:center}
+.qrbox{background:#fff;border-radius:24px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:8px;color:#1c1640;max-width:340px;width:100%;justify-self:center}
+.qrbox .qr{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center}
+.qrbox .qr img,.qrbox .qr canvas{width:100%!important;height:auto!important}
+.qrbox .url{font-weight:800;font-size:15px;overflow-wrap:anywhere;text-align:center}
+.bigcount{font-family:"Baloo 2",sans-serif;font-size:clamp(40px,5vw,72px);font-weight:800;line-height:1;color:var(--joie)}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none;counter-reset:r}
+.rules li{background:var(--panel);border-radius:16px;padding:12px 16px;font-size:17px;font-weight:700;counter-increment:r}
+.rules li::before{content:counter(r);display:block;font-family:"Baloo 2",sans-serif;font-size:30px;color:var(--joie);line-height:1}
+.faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(6px,1.5vw,20px);margin:12px 0}
+.faces figure{margin:0;text-align:center;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(13px,1.3vw,18px)}
+.faces svg{width:100%;animation:bob 3s ease-in-out infinite}
+.faces figure:nth-child(2n) svg{animation-delay:-1.5s}
+@keyframes bob{50%{transform:translateY(-5px)}}
+.cloud{flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:6px 22px;padding:20px;background:var(--panel);border-radius:24px;min-height:260px}
+.w{background:none;border:0;padding:2px 4px;min-height:0;font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1.05;transition:font-size .4s}
+.w sup{font-family:Nunito,sans-serif;font-size:14px;color:var(--ink);background:var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:super}
+.w:hover{text-decoration:line-through}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(9em,auto) minmax(0,1fr) 3ch;gap:12px;align-items:center;background:var(--panel);border:3px solid transparent;border-radius:16px;padding:10px 14px}
+.bar.ok{border-color:var(--ok)}
+.bar.dim{opacity:.45}
+.lab{font-family:"Baloo 2",sans-serif;font-size:clamp(18px,1.8vw,26px);font-weight:800}
+.track{height:30px;background:var(--band);border-radius:10px;overflow:hidden}
+.fill{height:100%;border-radius:10px;transition:width .5s}
+.n{font-size:24px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--panel);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.card q{font-family:"Baloo 2",sans-serif;font-size:clamp(19px,1.7vw,25px);font-weight:600;line-height:1.2}
+.card .bar{grid-template-columns:6.5em minmax(0,1fr) 3ch;background:var(--band);padding:6px 10px}
+.card .lab{font-size:17px}
+.scale{flex:1;display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:8px;align-items:end;min-height:240px}
+.col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px}
+.col span{text-align:center;font-weight:800}
+.col i{display:block;border-radius:10px 10px 4px 4px;min-height:6px;transition:height .5s}
+.col b{text-align:center;font-family:"Baloo 2",sans-serif;font-size:22px}
+.ends{display:flex;justify-content:space-between;color:var(--soft);font-weight:700}
+.ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.op{position:relative;background:var(--panel);border-radius:18px;padding:16px 44px 16px 16px;font-weight:700;min-height:90px;font-size:18px;cursor:pointer}
+.op.mask{color:transparent;text-shadow:0 0 12px rgba(255,246,233,.7);cursor:default}
+.op .x{position:absolute;top:6px;right:6px;min-width:36px;min-height:36px;padding:0}
+.mime{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:24px;align-items:start}
+.big{aspect-ratio:3/4;max-height:44vh;width:100%;max-width:300px;margin:auto;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:6px solid var(--ink);background:repeating-linear-gradient(45deg,#5b3fd1 0 18px,#4a33b3 18px 36px)}
+.big .qm{font-family:"Baloo 2",sans-serif;font-size:110px;font-weight:800;line-height:1}
+.big svg{width:68%}
+.big .nm{font-family:"Baloo 2",sans-serif;font-size:40px;font-weight:800;color:#1c1640}
+.mc{display:flex;flex-wrap:wrap;gap:10px}
+.spot,.dlg{position:fixed;inset:0;background:rgba(10,7,30,.9);display:flex;align-items:center;justify-content:center;padding:24px;z-index:5}
+.spot p{max-width:22em;font-family:"Baloo 2",sans-serif;font-size:clamp(26px,4vw,54px);line-height:1.15;text-align:center;margin:0}
+.spot .qrbox{max-width:min(80vh,600px)}
+.dlg>div{background:var(--panel);border-radius:22px;padding:24px;max-width:440px;display:grid;gap:16px}
+.dlg p{margin:0;font-size:19px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media(max-width:760px){.intro,.mime{grid-template-columns:1fr}.faces{grid-template-columns:repeat(3,minmax(0,1fr))}.scale{gap:3px}}
+</style>
+<div class="spot" id="spot" hidden></div>
+<div class="dlg" id="dlg" hidden><div><p id="dlgt"></p><div class="row"><button id="dok" class="primary">Oui</button><button id="dno">Annuler</button></div></div></div>
+
+<!-- ======================= ÉCRAN ÉLÈVE ======================= -->
+<style>
+#stu{flex:1;display:flex;flex-direction:column;overflow:auto}
+.shead{background:var(--band);padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.shead .brand{font-size:18px;margin:0}
+.anon{font-size:13px;font-weight:800;background:var(--ok);color:#10301f;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.sbody{flex:1;padding:20px 18px 28px;display:flex;flex-direction:column;gap:16px;max-width:560px;width:100%;margin:0 auto}
+.sbody h1{font-size:26px;line-height:1.15;margin:0;text-wrap:balance}
+.sbody .lead{color:var(--soft);font-weight:700;margin:0}
+.sbody input,.sbody textarea{width:100%;background:var(--band);border:2px solid var(--line);border-radius:14px;padding:14px 16px;font-size:18px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;font-size:19px;padding:14px 16px;min-height:56px}
+.opt.sel{background:var(--joie);border-color:var(--joie);color:#1c1640}
+.grid11{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.grid11 .opt{text-align:center;font-family:"Baloo 2",sans-serif;font-size:24px;padding:8px 0}
+.emos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.emos .opt{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:16px;padding:10px 6px}
+.emos svg{width:64px}
+.stmt{background:var(--panel);border-radius:16px;padding:12px;display:grid;gap:8px}
+.stmt q{font-weight:800}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg .opt{text-align:center;font-size:15px;padding:8px 4px;min-height:44px}
+.picked{display:grid;gap:6px;counter-reset:p;margin:0;padding:0;list-style:none}
+.picked li{background:var(--panel);border-radius:12px;padding:10px 14px;font-weight:800;counter-increment:p}
+.picked li::before{content:counter(p) ". ";color:var(--joie)}
+.send{font-size:20px;min-height:56px}
+.done{text-align:center;margin:auto;display:grid;gap:10px;justify-items:center}
+.done .tick{width:96px;height:96px;border-radius:50%;background:var(--ok);color:#10301f;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:800}
+.done p{margin:0;font-size:20px;font-weight:800}
+</style>
+<div id="stu" hidden>
+  <header class="shead"><div class="brand">Intelligence émotionnelle</div><span class="anon">Anonyme</span></header>
+  <main class="sbody" id="sbody"></main>
+</div>
+
+<script>
+{
+/* ---------- contenu du jeu ---------- */
+const PAL=['#ffd23f','#ff5a4e','#4ea8ff','#5fd38d','#9b7bff','#ff9f1c'];
+const EMO=[{n:'Joie',c:'#ffd23f',k:'joie'},{n:'Peur',c:'#9b7bff',k:'peur'},{n:'Colère',c:'#ff5a4e',k:'colere'},{n:'Tristesse',c:'#4ea8ff',k:'triste'},{n:'Dégoût',c:'#5fd38d',k:'degout'},{n:'Surprise',c:'#ff9f1c',k:'surp'}];
+const STEPS=['Reconnaître','Nommer','Respirer','Comprendre la cause','Choisir sa réaction'];
+const SHUF=[1,2,3,0,4];
+const SORTS=['Émotion','Humeur','Sentiment'];
+const TYPES={intro:'Connexion',cloud:'Nuage de mots',qcm:'QCM piège',sort:'Quiz',mime:'Mime',scale:'Échelle',order:'Classement',open:'Question ouverte'};
+const Q=[
+ {t:'intro',q:"Scannez le QR code pour jouer"},
+ {t:'cloud',q:"En un mot, c'est quoi l'intelligence émotionnelle ?",a:"L'intelligence émotionnelle, c'est la capacité à reconnaître, comprendre et gérer ses propres émotions, et à comprendre celles des autres. Selon Goleman, elle a 5 composantes : conscience de soi, maîtrise de soi, motivation, empathie, compétences sociales."},
+ {t:'cloud',q:"Quelle émotion te domine le plus ?",a:"Pas de bonne réponse. Commentez les mots les plus gros. Avoir une émotion dominante est normal, l'important est de savoir la reconnaître."},
+ {t:'cloud',q:"Quelle émotion tu détestes ressentir ?",a:"Chaque émotion a une fonction. La peur protège du danger. La colère signale une injustice ou une limite franchie. La tristesse aide à accepter une perte. Le dégoût éloigne de ce qui est nocif. Une émotion désagréable n'est donc pas une mauvaise émotion."},
+ {t:'qcm',q:"Une émotion, c'est…",opts:['Physiologique','Un comportement','Une pensée','Tout ça à la fois'],ok:3,a:"Réponse D. Une émotion est physiologique (cœur qui accélère, mains moites, tension), cognitive (la façon dont on interprète la situation) et comportementale (visage, fuite, attaque, pleurs)."},
+ {t:'sort',q:"Émotion, humeur ou sentiment ?",items:[{s:"J'ai sursauté quand la porte a claqué",r:0},{s:"Je suis à cran depuis ce matin sans savoir pourquoi",r:1},{s:"J'aime ma meilleure amie",r:2}],a:"Émotion : brève, déclenchée par un événement précis. Humeur : diffuse, longue, sans cause claire. Sentiment : durable, construit dans le temps, lié à une personne."},
+ {t:'cloud',q:"Quand tu es en colère, où est-ce que tu le sens dans ton corps ?",a:"Cœur qui bat vite, mâchoire serrée, chaleur au visage, poings serrés. Ce sont les signaux physiologiques de l'émotion (comme à la question 4). Les repérer, c'est la première étape pour réguler : on reconnaît l'émotion avant qu'elle nous dépasse."},
+ {t:'scale',q:"Peut-on maîtriser ses émotions à 100 % ?",a:"Non, pas à 100 %. On ne choisit pas de ressentir une émotion, elle arrive automatiquement. Par contre on peut réguler sa réaction : son intensité, sa durée et ce qu'on en fait. Refouler une émotion ne marche pas sur le long terme."},
+ {t:'order',q:"Remettez dans l'ordre les étapes pour réguler une émotion",a:"1. Reconnaître (je sens que quelque chose se passe) 2. Nommer (c'est de la colère) 3. Respirer ou faire une pause 4. Comprendre la cause 5. Choisir sa réaction (répondre au lieu de réagir). Mettre un mot sur une émotion aide déjà à la calmer."},
+ {t:'open',q:"Raconte une situation où une émotion forte t'a dépassé(e) avec quelqu'un (ami, parent, prof). Qu'as-tu ressenti, et comment l'autre a réagi ?",a:"Pour 2 ou 3 témoignages, la classe cherche l'émotion de chaque côté. Souvent, les deux personnes ressentaient quelque chose, et c'est la collision des deux émotions qui crée le conflit."},
+ {t:'qcm',q:"Quand tu es submergé(e) par une émotion, qu'est-ce que tu attends de l'autre ?",lab:'Sondage',opts:["Qu'il m'écoute sans me juger","Qu'il me laisse seul(e) un moment","Qu'il me donne des conseils","Qu'il me change les idées"],ok:-1,a:"Les votes se répartissent, et c'est justement le message final. Chacun a besoin de quelque chose de différent. L'intelligence émotionnelle avec les autres, c'est demander ce dont l'autre a besoin au lieu de supposer."}
+];
+
+/* ---------- outils ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[.!?,;:"«»]+/g,' ').replace(/\s+/g,' ').trim();
+const hash=s=>[...s].reduce((h,c)=>h+c.charCodeAt(0),0);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const store=w=>({get(k,d){try{const v=w().getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{w().setItem(k,JSON.stringify(v))}catch(e){}}});
+const ls=store(()=>localStorage);
+function banner(t,err){const b=$('banner');b.hidden=!t;b.textContent=t||'';b.className='banner'+(err?' err':'');document.body.classList.toggle('withbanner',!!t)}
+function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
+function face(k,c){
+  const st='stroke="#1c1640" stroke-width="8" stroke-linecap="round" fill="none"';
+  const F={
+    joie:['M52 64 Q70 52 88 64','M112 64 Q130 52 148 64','<path d="M58 118 Q100 172 142 118 Z" fill="#1c1640"/>',10],
+    triste:['M52 70 L88 58','M112 58 L148 70','<path d="M64 150 Q100 118 136 150" '+st+'/>',10],
+    colere:['M52 56 L90 74','M110 74 L148 56','<path d="M68 146 Q100 128 132 146" '+st+'/>',10],
+    peur:['M54 60 L88 46','M112 46 L146 60','<ellipse cx="100" cy="142" rx="22" ry="17" fill="#1c1640"/>',13],
+    surp:['M52 54 Q70 38 88 54','M112 54 Q130 38 148 54','<circle cx="100" cy="142" r="19" fill="#1c1640"/>',14],
+    degout:['M52 66 L88 72','M112 58 Q130 50 148 62','<path d="M64 142 Q80 128 100 140 Q120 152 136 134" '+st+'/>',10]
+  }[k];
+  return '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="104" r="90" fill="'+c+'"/><ellipse cx="100" cy="172" rx="58" ry="12" fill="#000" opacity=".12"/><path d="'+F[0]+'" '+st+'/><path d="'+F[1]+'" '+st+'/><circle cx="70" cy="92" r="'+F[3]+'" fill="#1c1640"/><circle cx="130" cy="92" r="'+F[3]+'" fill="#1c1640"/>'+F[2]+'<circle cx="62" cy="58" r="16" fill="#fff" opacity=".18"/></svg>';
+}
+
+/* ---------- connexion : Firebase, ou démo dans le même navigateur ---------- */
+const LIVE=!!(FIREBASE.apiKey&&FIREBASE.databaseURL);
+/* en démo, chaque onglet est un élève différent */
+const sent=LIVE?ls:store(()=>sessionStorage);
+async function backend(){
+  if(LIVE){
+    await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+    await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js');
+    firebase.initializeApp(FIREBASE);
+    const db=firebase.database();
+    return{
+      set:(p,v)=>db.ref(p).set(v),
+      push:(p,v)=>db.ref(p).push(v),
+      on:(p,cb)=>{const r=db.ref(p),h=s=>cb(s.val());r.on('value',h);return()=>r.off('value',h)},
+      presence:p=>{db.ref('.info/connected').on('value',s=>{if(s.val()){const r=db.ref(p);r.onDisconnect().remove();r.set(true)}})},
+      conn:cb=>db.ref('.info/connected').on('value',s=>cb(!!s.val()))
+    };
+  }
+  const P='ied:',L=[];
+  const keys=()=>{const o=[];try{for(let j=0;j<localStorage.length;j++){const k=localStorage.key(j);if(k.startsWith(P))o.push(k.slice(P.length))}}catch(e){}return o};
+  const get=p=>{
+    const own=ls.get(P+p,null);if(own!==null)return own;
+    let out=null;
+    keys().filter(k=>k.startsWith(p+'/')).forEach(k=>{const ks=k.slice(p.length+1).split('/');out=out||{};let o=out;ks.slice(0,-1).forEach(x=>{o=o[x]=o[x]||{}});o[ks[ks.length-1]]=ls.get(P+k,null)});
+    return out;
+  };
+  const fire=()=>L.forEach(l=>l.cb(get(l.p)));
+  const put=(p,v)=>{try{if(v==null)localStorage.removeItem(P+p);else localStorage.setItem(P+p,JSON.stringify(v))}catch(e){}fire();return Promise.resolve()};
+  addEventListener('storage',e=>{if(e.key&&e.key.startsWith(P))fire()});
+  return{
+    set:put,
+    push:(p,v)=>put(p+'/'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),v),
+    on:(p,cb)=>{const l={p,cb};L.push(l);cb(get(p));return()=>L.splice(L.indexOf(l),1)},
+    presence:p=>{put(p,true);addEventListener('pagehide',()=>put(p,null))},
+    conn:cb=>cb(true)
+  };
+}
+const params=new URLSearchParams(location.search);
+const SALLE=(params.get('salle')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+const base=r=>'salles/'+r;
+
+/* ======================= ANIMATEUR ======================= */
+async function host(be){
+  $('host').hidden=false;
+  let H=ls.get('ie-host',null);
+  const fresh=()=>({room:Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join(''),i:0,open:true,r:{},rv:{},hide:{},mime:{cur:-1,used:[],flip:false}});
+  if(!H||!H.room)H=fresh();
+  let vals=[],unsub=null,peek=false,people=0;
+  const url=()=>location.origin+location.pathname+'?salle='+H.room;
+  const round=i=>H.r[i]||0;
+  const save=()=>ls.set('ie-host',H);
+  const publish=()=>be.set(base(H.room)+'/etat',{i:H.i,open:H.open,r:H.r}).catch(()=>banner('La base refuse l\'écriture. Vérifie les règles Firebase (étape 3).',true));
+  let unp=null;
+  function listenPeople(){if(unp)unp();unp=be.on(base(H.room)+'/presents',v=>{people=v?Object.keys(v).length:0;$('people').textContent=people+' connecté'+(people>1?'s':'');if(H.i===0)render()})}
+  function listen(){if(unsub)unsub();vals=[];unsub=be.on(base(H.room)+'/reponses/'+H.i+'-'+round(H.i),v=>{vals=v?Object.entries(v).map(([id,x])=>({id,x:String(x)})):[];render()})}
+  let qrLib=null;
+  function qr(el,size){
+    el.innerHTML='';
+    if(!qrLib)qrLib=loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');
+    qrLib.then(()=>{el.innerHTML='';new QRCode(el,{text:url(),width:size,height:size,colorDark:'#1c1640',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}).catch(()=>{el.textContent='QR code indisponible. Donnez le lien ci-dessous.'});
+  }
+  const qrbox=()=>'<div class="qrbox"><div class="qr"></div><div class="disp" style="font-size:30px;font-weight:800">Salle '+H.room+'</div><div class="url">'+esc(url())+'</div></div>';
+
+  function rIntro(){
+    return '<div class="intro">'+qrbox()+'<div><div class="bigcount">'+people+'</div><div class="meta" style="font-size:20px">élève'+(people>1?'s':'')+' connecté'+(people>1?'s':'')+'</div><div class="faces">'+EMO.map(e=>'<figure>'+face(e.k,e.c)+'<figcaption>'+e.n+'</figcaption></figure>').join('')+'</div><ol class="rules"><li>Scannez le QR code avec l\'appareil photo.</li><li>Rien à installer, aucun nom demandé.</li><li>Répondez quand la question s\'affiche.</li><li>Les réponses identiques grossissent à l\'écran.</li></ol></div></div>';
+  }
+  function rCloud(){
+    const hid=H.hide[H.i+'-'+round(H.i)]||[];
+    const m={};vals.forEach(v=>{const k=norm(v.x);if(!k||hid.includes(k))return;if(!m[k])m[k]={label:v.x.trim(),n:0};m[k].n++});
+    const arr=Object.entries(m).map(([k,v])=>({k,...v})).sort((a,b)=>b.n-a.n);
+    if(!arr.length)return '<div class="cloud"><div class="empty">En attente des réponses… Les réponses identiques grossissent.</div></div>';
+    const max=arr[0].n,lay=[];arr.forEach((w,j)=>j%2?lay.unshift(w):lay.push(w));
+    return '<div class="cloud">'+lay.map(w=>'<button class="w" data-act="hide" data-k="'+esc(w.k)+'" title="Cliquer pour masquer ce mot" style="font-size:'+(1.15+(w.n/max)*3).toFixed(2)+'rem;color:'+PAL[hash(w.k)%6]+'">'+esc(w.label)+'<sup>'+w.n+'</sup></button>').join('')+'</div><div class="meta">'+arr.length+' réponse'+(arr.length>1?'s':'')+' différente'+(arr.length>1?'s':'')+'. Cliquer sur un mot le masque.</div>';
+  }
+  const bars=(labels,counts,ok,rv,col)=>{const tot=sum(counts)||1;return '<div class="bars">'+labels.map((l,i)=>'<div class="bar'+(rv?(i===ok?' ok':' dim'):'')+'"><span class="lab">'+l+(rv&&i===ok?' ✓':'')+'</span><div class="track"><div class="fill" style="width:'+(counts[i]/tot*100)+'%;background:'+(col?col[i]:PAL[i%6])+'"></div></div><span class="n">'+counts[i]+'</span></div>').join('')+'</div>'};
+  const count=(n,keys)=>{const c=Array(n).fill(0);keys.forEach(k=>{const j=parseInt(k,10);if(j>=0&&j<n)c[j]++});return c};
+  function rQcm(q,rv){return bars(q.opts.map((o,i)=>'ABCD'[i]+'. '+esc(o)),count(4,vals.map(v=>v.x)),q.ok,rv&&q.ok>=0)}
+  function rSort(q,rv){
+    return '<div class="cards">'+q.items.map((it,r)=>'<div class="card"><q>'+esc(it.s)+'</q>'+bars(SORTS,count(3,vals.map(v=>v.x.charAt(r))),it.r,rv)+'</div>').join('')+'</div>';
+  }
+  function rScale(){
+    const c=count(11,vals.map(v=>v.x)),max=Math.max(1,...c),tot=sum(c);
+    const avg=tot?(c.reduce((s,n,v)=>s+n*v,0)/tot).toFixed(1).replace('.',','):'–';
+    return '<div class="scale">'+c.map((n,v)=>'<div class="col"><span>'+(n||'')+'</span><i style="height:'+(n/max*80)+'%;background:'+PAL[Math.round(v/2)%6]+'"></i><b>'+v+'</b></div>').join('')+'</div><div class="ends"><span>0 = pas du tout</span><span>10 = totalement</span></div><div class="meta" style="font-size:20px">Moyenne de la classe : '+avg+' / 10</div>';
+  }
+  function rOrder(rv){
+    const ok=vals.filter(v=>v.x==='01234').length;
+    const pos=STEPS.map((s,k)=>{const ps=vals.map(v=>v.x.indexOf(String(k))).filter(p=>p>=0);return{k,avg:ps.length?sum(ps)/ps.length:k}}).sort((a,b)=>a.avg-b.avg);
+    if(!vals.length)return '<div class="empty">En attente des réponses…</div>';
+    return '<div class="meta" style="font-size:20px">Ordre moyen proposé par la classe :</div><div class="bars">'+pos.map((p,j)=>'<div class="bar'+(rv?(p.k===j?' ok':' dim'):'')+'" style="grid-template-columns:3ch minmax(0,1fr) auto"><span class="lab">'+(j+1)+'.</span><span class="lab">'+STEPS[p.k]+(rv?(p.k===j?' ✓':' ✗ bonne place : '+(p.k+1)):'')+'</span><span class="meta">position moyenne '+(p.avg+1).toFixed(1).replace('.',',')+'</span></div>').join('')+'</div><div class="meta" style="font-size:20px">'+ok+' personne'+(ok>1?'s ont':' a')+' trouvé l\'ordre exact.</div>';
+  }
+  function rOpen(){
+    const key=H.i+'-'+round(H.i),hid=H.hide[key]||[],show=!!H.hide[key+'show'];
+    const l=vals.filter(v=>!hid.includes(v.id));
+    const head='<div class="row"><button data-act="otog"'+(l.length?'':' disabled')+'>'+(show?'Masquer':'Afficher')+' les témoignages ('+l.length+')</button><span class="meta">Lisez-les d\'abord entre vous. × retire un témoignage de l\'écran.</span></div>';
+    if(!l.length)return head+'<div class="empty">En attente des témoignages…</div>';
+    return head+'<div class="ops">'+l.map(v=>'<div class="op'+(show?'':' mask')+'" data-act="'+(show?'spot':'')+'" data-id="'+esc(v.id)+'">'+esc(v.x)+'<button class="x" data-act="ohide" data-id="'+esc(v.id)+'" aria-label="Retirer">×</button></div>').join('')+'</div>';
+  }
+  function rMime(rv){
+    const M=H.mime,e=EMO[M.cur];
+    const card=e&&(M.flip||peek)?'<div class="big" style="background:'+e.c+';border-color:#fff">'+face(e.k,'#fff6e9')+'<span class="nm">'+e.n+'</span></div>':'<div class="big"><span class="qm">?</span></div>';
+    const c=count(6,vals.map(v=>v.x));
+    return '<div class="mime"><div>'+card+'</div><div style="display:grid;gap:12px"><div class="mc"><button class="primary" data-act="mdraw">'+(M.used.length>=6?'Recommencer le tirage':'Tirer une émotion')+'</button><button id="peek"'+(e&&!M.flip?'':' disabled')+'>Maintenir pour voir (mimeur)</button><button data-act="mflip"'+(e&&!M.flip?'':' disabled')+'>Révéler l\'émotion</button></div><div class="meta">La classe vote sur les téléphones pendant le mime.</div>'+bars(EMO.map(x=>x.n),c,M.flip?M.cur:-1,M.flip,EMO.map(x=>x.c))+'</div></div>';
+  }
+  function render(){
+    const q=Q[H.i],rv=!!H.rv[H.i+'-'+round(H.i)];
+    $('roomchip').textContent='Salle '+H.room;
+    $('qnum').textContent=H.i?'Question '+H.i+' sur '+(Q.length-1):'Bienvenue';
+    $('qtype').textContent=q.lab||TYPES[q.t];
+    $('qopen').hidden=H.i===0;
+    $('qopen').textContent=H.open?'Votes ouverts':'Votes fermés';
+    $('qopen').className='chip'+(H.open?'':' closed');
+    $('qcount').textContent=H.i?vals.length+' réponse'+(vals.length>1?'s':''):'';
+    $('qtext').textContent=q.q;
+    const R={intro:rIntro,cloud:rCloud,qcm:()=>rQcm(q,rv),sort:()=>rSort(q,rv),scale:rScale,order:()=>rOrder(rv),open:rOpen,mime:()=>rMime(rv)};
+    $('play').innerHTML=R[q.t]();
+    if(q.t==='intro')qr($('play').querySelector('.qr'),360);
+    $('ans').hidden=!(rv&&q.a);
+    if(q.a)$('ans').innerHTML='<b>La réponse</b>'+esc(q.a);
+    for(const id of ['reveal','reset','toggle'])$(id).hidden=H.i===0;
+    $('reveal').textContent=rv?'Cacher la réponse':'Révéler la réponse';
+    $('toggle').textContent=H.open?'Fermer les votes':'Rouvrir les votes';
+    $('prev').disabled=H.i===0;$('next').disabled=H.i===Q.length-1;
+    $('dots').innerHTML=Q.map((x,i)=>'<button class="'+(i===H.i?'on':'')+'" data-go="'+i+'" aria-label="'+(i?'Question '+i:'Connexion')+'">'+(i||'QR')+'</button>').join('');
+  }
+  function go(i){H.i=Math.max(0,Math.min(Q.length-1,i));H.open=true;peek=false;treset();save();publish();listen();$('stage').scrollTop=0}
+  function act(a,ds){
+    const key=H.i+'-'+round(H.i);
+    switch(a){
+      case 'hide':case 'ohide':(H.hide[key]=H.hide[key]||[]).push(a==='hide'?ds.k:ds.id);break;
+      case 'otog':H.hide[key+'show']=!H.hide[key+'show'];break;
+      case 'spot':{const v=vals.find(v=>v.id===ds.id);if(v){$('spot').innerHTML='<p></p>';$('spot').firstChild.textContent=v.x;$('spot').hidden=false}return}
+      case 'mdraw':{const M=H.mime;if(M.used.length>=6)M.used=[];const free=[0,1,2,3,4,5].filter(i=>!M.used.includes(i));M.cur=free[Math.floor(Math.random()*free.length)];M.used.push(M.cur);M.flip=false;H.r[H.i]=round(H.i)+1;H.open=true;save();publish();listen();return}
+      case 'mflip':H.mime.flip=true;break;
+    }
+    save();render();
+  }
+  const play=$('play');
+  play.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||!b.dataset.act)return;e.stopPropagation();act(b.dataset.act,b.dataset)});
+  play.addEventListener('pointerdown',e=>{if(e.target.id==='peek'&&!e.target.disabled){peek=true;render()}});
+  const unpeek=()=>{if(peek){peek=false;render()}};
+  addEventListener('pointerup',unpeek);addEventListener('pointercancel',unpeek);
+  $('prev').onclick=()=>go(H.i-1);
+  $('next').onclick=()=>go(H.i+1);
+  $('dots').onclick=e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)};
+  $('toggle').onclick=()=>{H.open=!H.open;save();publish();render()};
+  $('reveal').onclick=()=>{const k=H.i+'-'+round(H.i);H.rv[k]=!H.rv[k];if(H.rv[k]){H.open=false;publish()}save();render();if(H.rv[k])$('ans').scrollIntoView({block:'nearest'})};
+  let pending=null;
+  const ask=(t,fn)=>{$('dlgt').textContent=t;pending=fn;$('dlg').hidden=false;$('dno').focus()};
+  $('dok').onclick=()=>{$('dlg').hidden=true;if(pending)pending();pending=null};
+  $('dno').onclick=()=>{$('dlg').hidden=true;pending=null};
+  $('reset').onclick=()=>ask('Effacer les réponses de cette question ? Les élèves pourront répondre à nouveau.',()=>{H.r[H.i]=round(H.i)+1;H.open=true;if(Q[H.i].t==='mime')H.mime={cur:-1,used:[],flip:false};save();publish();listen()});
+  $('newgame').onclick=()=>ask('Commencer une nouvelle partie ? Une nouvelle salle et un nouveau QR code seront créés.',()=>{H=fresh();save();publish();listenPeople();listen()});
+  $('roomchip').onclick=()=>{$('spot').innerHTML=qrbox();$('spot').hidden=false;qr($('spot').querySelector('.qr'),560)};
+  $('spot').onclick=()=>{$('spot').hidden=true};
+  $('fs').onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+  addEventListener('keydown',e=>{if(e.key==='Escape'){$('spot').hidden=true;$('dlg').hidden=true;return}if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(H.i+1);if(e.key==='ArrowLeft')go(H.i-1)});
+  const T={dur:60,left:60,run:false,h:null};
+  const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  const tdraw=()=>{$('tplay').textContent=(T.run?'⏸ ':'▶ ')+fmt(T.left);$('tdur').textContent=T.dur+' s';$('tplay').classList.toggle('end',T.left===0)};
+  const tstop=()=>{T.run=false;clearInterval(T.h)};
+  function treset(){tstop();T.left=T.dur;tdraw()}
+  $('tplay').onclick=()=>{if(T.run){tstop();return tdraw()}if(T.left===0)T.left=T.dur;T.run=true;T.h=setInterval(()=>{T.left--;if(T.left<=0){T.left=0;tstop()}tdraw()},1000);tdraw()};
+  $('tdur').onclick=()=>{const o=[30,60,90,120];T.dur=o[(o.indexOf(T.dur)+1)%o.length];if(!T.run)T.left=T.dur;tdraw()};
+  $('treset').onclick=treset;
+  if(!LIVE)banner('Mode démo : les téléphones ne peuvent pas encore se connecter. Ouvre le lien de la salle dans un autre onglet pour tester, puis ajoute la config Firebase.');
+  be.conn(ok=>{if(LIVE)banner(ok?'':'Connexion à Firebase perdue… vérifie internet.',!ok)});
+  tdraw();save();publish();listenPeople();listen();
+}
+
+/* ======================= ÉLÈVE ======================= */
+function student(be){
+  $('stu').hidden=false;
+  const B=base(SALLE);
+  let st=null,sel=null,sending=false,lastKey='';
+  let me=null;try{me=sessionStorage.getItem('ie-id')}catch(e){}
+  if(!me){me=Math.random().toString(36).slice(2,12);try{sessionStorage.setItem('ie-id',me)}catch(e){}}
+  be.presence(B+'/presents/'+me);
+  be.conn(ok=>banner(ok?'':'Connexion…',!ok));
+  const key=()=>st.i+'-'+((st.r&&st.r[st.i])||0);
+  const sentK=()=>'ie-sent-'+SALLE+'-'+key();
+  const body=$('sbody');
+  function render(){
+    if(!st){body.innerHTML='<div class="done"><p>Salle '+esc(SALLE)+' introuvable ou pas encore ouverte.</p><p class="meta">Vérifie le QR code, ou attends que l\'animateur lance le jeu.</p></div>';return}
+    if(key()!==lastKey){lastKey=key();sel=null}
+    const q=Q[st.i];
+    if(!q||q.t==='intro'){body.innerHTML='<div class="faces">'+EMO.map(e=>'<figure>'+face(e.k,e.c)+'</figure>').join('')+'</div><div class="done"><p>Tu es connecté(e) !</p><p class="meta">Regarde l\'écran, la première question arrive. Tes réponses sont anonymes : aucun nom n\'est demandé ni enregistré.</p></div>';return}
+    const head='<p class="lead">Question '+st.i+' sur '+(Q.length-1)+'</p><h1>'+esc(q.q)+'</h1>';
+    if(sent.get(sentK(),false)){body.innerHTML=head+'<div class="done"><div class="tick">✓</div><p>Réponse envoyée</p><p class="meta">Regarde l\'écran.</p></div>';return}
+    if(!st.open){body.innerHTML=head+'<div class="done"><p>Les votes sont fermés pour cette question.</p><p class="meta">Regarde l\'écran.</p></div>';return}
+    let h='',ready=false;
+    if(q.t==='cloud'){h='<input id="win" maxlength="40" autocomplete="off" placeholder="Ta réponse en quelques mots" value="'+esc(sel||'')+'">';ready=!!(sel&&sel.trim())}
+    if(q.t==='qcm'){h='<div class="opts">'+q.opts.map((o,i)=>'<button class="opt'+(sel===i?' sel':'')+'" data-v="'+i+'">'+'ABCD'[i]+'. '+esc(o)+'</button>').join('')+'</div>';ready=sel!==null}
+    if(q.t==='scale'){h='<div class="grid11">'+Array.from({length:11},(x,i)=>'<button class="opt'+(sel===i?' sel':'')+'" data-v="'+i+'">'+i+'</button>').join('')+'</div><div class="ends"><span>0 = pas du tout</span><span>10 = totalement</span></div>';ready=sel!==null}
+    if(q.t==='mime'){h='<div class="emos">'+EMO.map((e,i)=>'<button class="opt'+(sel===i?' sel':'')+'" data-v="'+i+'">'+face(e.k,e.c)+e.n+'</button>').join('')+'</div>';ready=sel!==null}
+    if(q.t==='sort'){const s=sel||[null,null,null];h=q.items.map((it,r)=>'<div class="stmt"><q>'+esc(it.s)+'</q><div class="seg">'+SORTS.map((x,o)=>'<button class="opt'+(s[r]===o?' sel':'')+'" data-r="'+r+'" data-v="'+o+'">'+x+'</button>').join('')+'</div></div>').join('');ready=s.every(x=>x!==null)}
+    if(q.t==='order'){const p=sel||[];h='<p class="lead">Touche les étapes dans l\'ordre.</p><div class="opts">'+SHUF.filter(k=>!p.includes(k)).map(k=>'<button class="opt" data-v="'+k+'">'+STEPS[k]+'</button>').join('')+'</div>'+(p.length?'<ol class="picked">'+p.map(k=>'<li>'+STEPS[k]+'</li>').join('')+'</ol><button data-act="undo">Recommencer</button>':'');ready=p.length===5}
+    if(q.t==='open'){h='<textarea id="win" rows="5" maxlength="280" placeholder="Raconte en quelques phrases">'+esc(sel||'')+'</textarea><p class="lead">N\'écris ni ton nom ni des détails qui permettent de te reconnaître.</p>';ready=!!(sel&&sel.trim())}
+    body.innerHTML=head+h+'<button class="primary send" id="send"'+(ready&&!sending?'':' disabled')+'>'+(sending?'Envoi…':'Envoyer')+'</button>';
+  }
+  body.addEventListener('input',e=>{if(e.target.id==='win'){sel=e.target.value;$('send').disabled=!sel.trim()}});
+  body.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!$('send').disabled)$('send').click()});
+  body.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;
+    const q=Q[st.i];
+    if(b.id==='send')return send(q);
+    if(b.dataset.act==='undo'){sel=null;return render()}
+    if(b.dataset.v===undefined)return;
+    const v=+b.dataset.v;
+    if(q.t==='sort'){sel=sel||[null,null,null];sel[+b.dataset.r]=v}
+    else if(q.t==='order'){sel=sel||[];if(sel.length<5)sel.push(v)}
+    else sel=v;
+    render();
+  });
+  function send(q){
+    let v=sel;
+    if(q.t==='sort'||q.t==='order')v=sel.join('');
+    v=String(v).trim().slice(0,280);if(!v)return;
+    const k=sentK();
+    sending=true;render();
+    be.push(B+'/reponses/'+key(),v).then(()=>{sent.set(k,true);sending=false;render()}).catch(()=>{sending=false;render();banner('Échec de l\'envoi. Réessaie.',true)});
+  }
+  be.on(B+'/etat',v=>{st=v;sending=false;render()});
+}
+
+/* ---------- démarrage ---------- */
+backend().then(be=>{SALLE?student(be):host(be)}).catch(()=>banner('Impossible de charger Firebase. Vérifie la connexion internet et la config.',true));
+}
+</script>
+</body>
+</html>
